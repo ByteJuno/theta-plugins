@@ -1,0 +1,95 @@
+name: PR Validate
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run index script unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Validate repository structure and index schema
+        run: python3 scripts/validate_pr.py --report-out validation-summary.md
+
+      - name: Detect modified plugins
+        id: changed
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, subprocess
+
+          base_ref = os.environ.get("GITHUB_BASE_REF", "")
+          if base_ref:
+              out = subprocess.check_output(
+                  ["git", "diff", "--name-only", f"origin/{base_ref}...HEAD", "--", "plugins/"],
+                  text=True,
+              )
+          else:
+              out = ""
+          ids = sorted({
+              pathlib.Path(line).parts[1]
+              for line in out.splitlines()
+              if line.startswith("plugins/") and len(pathlib.Path(line).parts) >= 3
+          })
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"has_plugins={'true' if ids else 'false'}\n")
+              fh.write(f"plugin_ids={' '.join(ids)}\n")
+          print("Changed plugins:", ids)
+          PY
+
+      - name: Set up JDK 21 for plugin-scanner
+        if: steps.changed.outputs.has_plugins == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Checkout ByteJuno/Theta scanner
+        if: steps.changed.outputs.has_plugins == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ByteJuno/Theta
+          path: _theta_scanner
+          sparse-checkout: |
+            gradle
+            gradlew
+            settings.gradle.kts
+            gradle.properties
+            build.gradle.kts
+            plugin-scanner
+          sparse-checkout-cone-mode: true
+
+      - name: Build plugin-scanner CLI
+        if: steps.changed.outputs.has_plugins == 'true'
+        working-directory: _theta_scanner
+        run: ./gradlew --no-daemon :plugin-scanner:installDist
+
+      - name: Fetch, hash-verify, and scan changed plugin packages
+        if: steps.changed.outputs.has_plugins == 'true'
+        env:
+          PLUGIN_IDS: ${{ steps.changed.outputs.plugin_ids }}
+        run: |
+          args=()
+          for id in $PLUGIN_IDS; do
+            args+=(--only-plugin "$id")
+          done
+          python3 scripts/validate_pr.py \
+            --fetch-packages \
+            --scanner-bin _theta_scanner/plugin-scanner/build/install/plugin-scanner/bin/plugin-scanner \
+            "${args[@]}" \
+            --report-out validation-summary.md
+
+      - name: Publish validation summary
+        if: always() && hashFiles('validation-summary.md') != ''
+        run: cat validation-summary.md >> "$GITHUB_STEP_SUMMARY"

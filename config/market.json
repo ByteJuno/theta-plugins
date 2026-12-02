@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "reviewModel": "single_maintainer",
+  "validityDays": 14,
+  "pagesBaseUrl": "https://bytejuno.github.io/theta-plugins",
+  "thetaRepo": "ByteJuno/Theta"
+}

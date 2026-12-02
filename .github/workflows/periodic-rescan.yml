@@ -1,0 +1,62 @@
+name: Weekly Package Rescan
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rescan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check whether any plugins are listed
+        id: check
+        run: |
+          if find plugins -mindepth 2 -name meta.json | grep -q .; then
+            echo "has_plugins=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_plugins=false" >> "$GITHUB_OUTPUT"
+            echo "No plugins currently listed; skipping weekly rescan." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Set up JDK 21
+        if: steps.check.outputs.has_plugins == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Checkout ByteJuno/Theta scanner
+        if: steps.check.outputs.has_plugins == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ByteJuno/Theta
+          path: _theta_scanner
+          sparse-checkout: |
+            gradle
+            gradlew
+            settings.gradle.kts
+            gradle.properties
+            build.gradle.kts
+            plugin-scanner
+          sparse-checkout-cone-mode: true
+
+      - name: Build plugin-scanner CLI
+        if: steps.check.outputs.has_plugins == 'true'
+        working-directory: _theta_scanner
+        run: ./gradlew --no-daemon :plugin-scanner:installDist
+
+      - name: Rescan all non-revoked listed packages
+        if: steps.check.outputs.has_plugins == 'true'
+        run: |
+          python3 scripts/validate_pr.py \
+            --fetch-packages \
+            --scanner-bin _theta_scanner/plugin-scanner/build/install/plugin-scanner/bin/plugin-scanner \
+            --report-out rescan-summary.md
+          cat rescan-summary.md >> "$GITHUB_STEP_SUMMARY"

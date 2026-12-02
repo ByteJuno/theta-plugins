@@ -1,0 +1,4 @@
+{
+  "description": "Optional additional package mirror URL prefixes (prepended ahead of source mirrors when enabled). Keep empty for GitHub-only distribution.",
+  "packageMirrorPrefixes": []
+}

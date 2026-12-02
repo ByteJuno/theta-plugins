@@ -1,0 +1,111 @@
+name: Publish Signed Index
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Auto-renew the 14-day validity window every 3 days even without new plugin PRs
+    - cron: '0 3 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-sign:
+    runs-on: ubuntu-latest
+    environment: index-signing
+    outputs:
+      ready: ${{ steps.check-keys.outputs.ready }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run script tests and repository validation
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 scripts/validate_pr.py
+
+      - name: Check signing key configuration
+        id: check-keys
+        env:
+          INDEX_SIGNING_KEY_PEM: ${{ secrets.INDEX_SIGNING_KEY_PEM }}
+        run: |
+          if [ -n "$INDEX_SIGNING_KEY_PEM" ] && compgen -G "keys/*.pub.der" > /dev/null; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Signed index publishing paused (bootstrap pending)"
+              echo "To activate automated Ed25519 signing and GitHub Pages publishing:"
+              echo "1. Generate an Ed25519 keypair locally (see \`keys/README.md\`)."
+              echo "2. Upload the private key as secret \`INDEX_SIGNING_KEY_PEM\` in environment \`index-signing\`."
+              echo "3. Commit the 44-byte X.509 SPKI DER public key as \`keys/official-v1.pub.der\` to \`main\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Build, sign, and verify v1/index.json
+        if: steps.check-keys.outputs.ready == 'true'
+        env:
+          INDEX_SIGNING_KEY_PEM: ${{ secrets.INDEX_SIGNING_KEY_PEM }}
+        run: |
+          mkdir -p dist/v1 dist/keys
+          python3 scripts/build_index.py \
+            --out dist/v1/index.json \
+            --prev-index-url https://bytejuno.github.io/theta-plugins/v1/index.json
+          python3 scripts/sign_index.py \
+            --index dist/v1/index.json \
+            --sig-out dist/v1/index.json.sig \
+            --keys-dir keys
+          python3 scripts/verify_index.py \
+            --index dist/v1/index.json \
+            --sig dist/v1/index.json.sig \
+            --keys-dir keys
+          cp keys/*.pub.der dist/keys/
+          touch dist/.nojekyll
+          cat > dist/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1" />
+            <title>Theta Official Plugin Index</title>
+          </head>
+          <body>
+            <h1>Theta Official Plugin Index</h1>
+            <ul>
+              <li><a href="./v1/index.json">v1/index.json</a></li>
+              <li><a href="./v1/index.json.sig">v1/index.json.sig</a> (64-byte raw Ed25519 signature)</li>
+            </ul>
+            <p>Repository: <a href="https://github.com/ByteJuno/theta-plugins">ByteJuno/theta-plugins</a></p>
+          </body>
+          </html>
+          HTML
+
+      - name: Setup Pages
+        if: steps.check-keys.outputs.ready == 'true'
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        if: steps.check-keys.outputs.ready == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build-and-sign
+    if: needs.build-and-sign.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
