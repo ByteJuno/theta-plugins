@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "versionCode": 1,
+  "apiLevel": 1,
+  "sha256": "a5ccd0240762818c72e9172a5fcb1ea94457b83b514bab10fda82fc6607814c8",
+  "signerFingerprint": null,
+  "mirrors": [
+    "https://github.com/ByteJuno/Theta/releases/download/themes-v1/official-themes.zip"
+  ],
+  "reviewSummary": "reviewed_source",
+  "repositoryUrl": "https://github.com/ByteJuno/Theta",
+  "commit": "4a714f031062a4c49c63f014bb3e46b77c5afb08",
+  "revoked": false
+}

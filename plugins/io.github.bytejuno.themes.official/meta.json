@@ -1,0 +1,10 @@
+{
+  "id": "io.github.bytejuno.themes.official",
+  "type": "data",
+  "name": "Theta Official Themes 官方主题",
+  "summary": "Official declarative theme pack: Warm Paper (暖纸阅读), Emerald Mist (青岚轻盈), and Midnight Ink (墨韵极简).",
+  "author": "ByteJuno",
+  "repositoryUrl": "https://github.com/ByteJuno/Theta",
+  "reportUrl": "https://github.com/ByteJuno/Theta/issues",
+  "revoked": false
+}
