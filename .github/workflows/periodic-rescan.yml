@@ -27,7 +27,7 @@ jobs:
 
       - name: Set up JDK 21
         if: steps.check.outputs.has_plugins == 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -38,14 +38,7 @@ jobs:
         with:
           repository: ByteJuno/Theta
           path: _theta_scanner
-          sparse-checkout: |
-            gradle
-            gradlew
-            settings.gradle.kts
-            gradle.properties
-            build.gradle.kts
-            plugin-scanner
-          sparse-checkout-cone-mode: true
+          fetch-depth: 1
 
       - name: Build plugin-scanner CLI
         if: steps.check.outputs.has_plugins == 'true'
