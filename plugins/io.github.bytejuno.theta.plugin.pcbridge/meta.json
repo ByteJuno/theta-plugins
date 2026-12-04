@@ -1,0 +1,10 @@
+{
+  "id": "io.github.bytejuno.theta.plugin.pcbridge",
+  "type": "code",
+  "name": "PC Bridge 电脑桥接",
+  "summary": "TLS 1.3 + certificate-pinned ADB reverse tunnel bridge between Theta on Android and your PC, with one-tap pairing and live diagnostics.",
+  "author": "ByteJuno",
+  "repositoryUrl": "https://github.com/ByteJuno/theta-plugins",
+  "reportUrl": "https://github.com/ByteJuno/theta-plugins/issues",
+  "revoked": false
+}
