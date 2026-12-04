@@ -286,6 +286,19 @@ class TestMarketIndexScripts(unittest.TestCase):
             report = verify_package_with_scanner(fake_scanner, fake_pkg, entry, version)
             self.assertTrue(report["accepted"])
 
+            # Real plugin-scanner emits "dex" for market "code" plugins
+            fake_dex_scanner = d / "fake-dex-scanner"
+            fake_dex_scanner.write_text(
+                "#!/bin/sh\n"
+                'printf \'{"schema":1,"accepted":true,"sha256":"' + "a" * 64 + '","type":"dex",'
+                '"pluginId":"com.example.app","signerSha256":["' + "b" * 64 + '"],'
+                '"permissions":[],"endpoints":[]}\'\n',
+                encoding="utf-8",
+            )
+            os.chmod(fake_dex_scanner, 0o755)
+            dex_report = verify_package_with_scanner(fake_dex_scanner, fake_pkg, entry, version)
+            self.assertTrue(dex_report["accepted"])
+
             # Signer mismatch fails closed
             bad_version = dict(version, signerFingerprint="c" * 64)
             with self.assertRaises(MarketValidationError):

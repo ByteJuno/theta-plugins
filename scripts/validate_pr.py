@@ -109,7 +109,8 @@ def verify_package_with_scanner(
         raise MarketValidationError(
             f"Scanner pluginId '{report.get('pluginId')}' != '{entry['id']}'"
         )
-    if report.get("type") != entry["type"]:
+    allowed_scanner_types = {"code", "dex"} if entry["type"] == "code" else {entry["type"]}
+    if report.get("type") not in allowed_scanner_types:
         raise MarketValidationError(
             f"Scanner type '{report.get('type')}' != '{entry['type']}'"
         )

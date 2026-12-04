@@ -1,0 +1,14 @@
+{
+  "version": "0.4.0",
+  "versionCode": 4,
+  "apiLevel": 1,
+  "sha256": "b0765cefcb1bf169f796b61dc998f25e2a191fb7539f8abd5c38ae35bd3c5c4c",
+  "signerFingerprint": "0a03e9518759eb79fcb57b6264010ed1eff1193d5eea23facfbc75378b2ddf6b",
+  "mirrors": [
+    "https://github.com/ByteJuno/theta-plugins/releases/download/hapi-v0.4.0/theta-plugin-hapi-0.4.0.apk"
+  ],
+  "reviewSummary": "reviewed_source",
+  "repositoryUrl": "https://github.com/ByteJuno/theta-plugins",
+  "commit": "6b6c4f7e6687fb28ad416eff5a2b070bc27c379a",
+  "revoked": false
+}

@@ -1,0 +1,10 @@
+{
+  "id": "io.github.bytejuno.theta.plugin.hapi",
+  "type": "code",
+  "name": "HAPI 远程开发助手",
+  "summary": "Bridge remote HAPI coding-agent hubs (Claude Code, Codex, Gemini) into Theta with chat tools, live status panel, and permission controls.",
+  "author": "ByteJuno",
+  "repositoryUrl": "https://github.com/ByteJuno/theta-plugins",
+  "reportUrl": "https://github.com/ByteJuno/theta-plugins/issues",
+  "revoked": false
+}
