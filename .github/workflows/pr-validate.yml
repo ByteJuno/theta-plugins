@@ -48,12 +48,12 @@ jobs:
           print("Changed plugins:", ids)
           PY
 
-      - name: Set up JDK 21 for plugin-scanner
+      - name: Set up JDK 25 for plugin-scanner
         if: steps.changed.outputs.has_plugins == 'true'
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
 
       - name: Checkout ByteJuno/Theta scanner
         if: steps.changed.outputs.has_plugins == 'true'
