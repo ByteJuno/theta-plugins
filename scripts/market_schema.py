@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 MARKET_INDEX_MAX_BYTES = 2 * 1024 * 1024
 DATA_PACKAGE_MAX_BYTES = 16 * 1024 * 1024
+SCRIPT_PACKAGE_MAX_BYTES = 16 * 1024 * 1024
 CODE_PACKAGE_MAX_BYTES = 64 * 1024 * 1024
 ED25519_SPKI_DER_LEN = 44
 ED25519_SIG_LEN = 64
@@ -23,7 +24,7 @@ PLUGIN_ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$")
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 COMMIT_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 
-VALID_TYPES = frozenset({"data", "code", "hook"})
+VALID_TYPES = frozenset({"data", "script", "code", "hook"})
 VALID_REVIEW_MODELS = frozenset({"single_maintainer", "dual_review"})
 
 TOP_LEVEL_KEYS = frozenset(
@@ -161,6 +162,7 @@ def validate_version(
     if version_code <= 0:
         raise MarketValidationError(f"{ctx}: 'versionCode' must be > 0")
     api_level = require_int(version_obj, "apiLevel", ctx)
+    # SDK API levels 1 and 2 are supported; mirror the index's positive Int range.
     if not (1 <= api_level <= 2_147_483_647):
         raise MarketValidationError(f"{ctx}: invalid 'apiLevel': {api_level}")
 
@@ -169,11 +171,13 @@ def validate_version(
         raise MarketValidationError(f"{ctx}: 'sha256' must be 64 lowercase hex chars")
 
     signer = version_obj.get("signerFingerprint")
-    if plugin_type == "data":
+    if plugin_type in {"data", "script"}:
         if signer is not None:
-            raise MarketValidationError(f"{ctx}: data packages must have signerFingerprint = null")
-    else:
-        if not isinstance(signer, str) or not HEX64_RE.match(signer):
+            raise MarketValidationError(
+                f"{ctx}: {plugin_type} packages must have signerFingerprint = null"
+            )
+    elif plugin_type == "code" or signer is not None:
+        if not isinstance(signer, str) or not HEX64_RE.fullmatch(signer):
             raise MarketValidationError(
                 f"{ctx}: {plugin_type} packages require 64 lowercase hex 'signerFingerprint'"
             )

@@ -3,22 +3,27 @@
 from __future__ import annotations
 
 import json
-import os
 import pathlib
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from build_index import build_index
 from market_schema import (
+    CODE_PACKAGE_MAX_BYTES,
+    DATA_PACKAGE_MAX_BYTES,
     ED25519_SIG_LEN,
     ED25519_SPKI_DER_LEN,
+    SCRIPT_PACKAGE_MAX_BYTES,
     MarketValidationError,
     validate_index_bytes,
+    validate_meta,
+    validate_version,
 )
 from sign_index import sign_index_file
 from validate_pr import validate_repository, verify_package_with_scanner
@@ -68,6 +73,54 @@ def _scaffold_repo(root: pathlib.Path, *, prefixes: list[str] | None = None) -> 
     )
     (root / "keys").mkdir(parents=True, exist_ok=True)
     (root / "plugins").mkdir(parents=True, exist_ok=True)
+
+
+def _plugin_fixture(plugin_type: str) -> tuple[dict, dict]:
+    meta = {
+        "id": f"com.example.{plugin_type}",
+        "type": plugin_type,
+        "name": "Example Plugin",
+        "summary": "API Level 2 plugin.",
+        "author": "Example",
+        "repositoryUrl": "https://github.com/example/plugin",
+        "reportUrl": "https://github.com/example/plugin/issues",
+        "revoked": False,
+    }
+    ext = "zip" if plugin_type in {"data", "script"} else "apk"
+    version = {
+        "version": "1.0.0",
+        "versionCode": 1,
+        "apiLevel": 2,
+        "sha256": "a" * 64,
+        "signerFingerprint": "b" * 64 if plugin_type in {"code", "hook"} else None,
+        "mirrors": [f"https://github.com/example/plugin/releases/download/v1/plugin.{ext}"],
+        "reviewSummary": "reviewed_source",
+        "repositoryUrl": meta["repositoryUrl"],
+        "commit": "c" * 40,
+        "revoked": False,
+    }
+    return meta, version
+
+
+def _write_plugin(root: pathlib.Path, meta: dict, version: dict) -> None:
+    plugin_dir = root / "plugins" / meta["id"]
+    _write_json(plugin_dir / "meta.json", meta)
+    _write_json(plugin_dir / "versions" / f"{version['versionCode']}.json", version)
+
+
+def _scanner_report(entry: dict, version: dict, **overrides) -> dict:
+    signer = version["signerFingerprint"]
+    return {
+        "schema": 1,
+        "accepted": True,
+        "pluginId": entry["id"],
+        "type": entry["type"],
+        "sha256": version["sha256"],
+        "signerSha256": [] if signer is None else [signer],
+        "permissions": [],
+        "endpoints": [],
+        **overrides,
+    }
 
 
 class TestMarketIndexScripts(unittest.TestCase):
@@ -263,46 +316,193 @@ class TestMarketIndexScripts(unittest.TestCase):
         with self.assertRaises(MarketValidationError):
             validate_index_bytes(bad_http)
 
-    def test_scanner_verification_checks_exact_report_fields(self) -> None:
+    def test_plugin_types_and_signer_schema(self) -> None:
+        for plugin_type in ("data", "script", "code", "hook"):
+            meta, version = _plugin_fixture(plugin_type)
+            with self.subTest(plugin_type=plugin_type):
+                self.assertEqual(validate_meta(meta, "meta")["type"], plugin_type)
+            for signer in (None, "b" * 64, "B" * 64, "b" * 63, "b" * 65,
+                           "g" * 64, "b" * 64 + "\n", "", 123, [], False):
+                valid = (
+                    signer is None and plugin_type in {"data", "script", "hook"}
+                ) or (signer == "b" * 64 and plugin_type in {"code", "hook"})
+                candidate = dict(version, signerFingerprint=signer)
+                with self.subTest(plugin_type=plugin_type, signer=signer):
+                    if valid:
+                        parsed = validate_version(candidate, plugin_type, "version")
+                        self.assertEqual(parsed["signerFingerprint"], signer)
+                    else:
+                        with self.assertRaises(MarketValidationError):
+                            validate_version(candidate, plugin_type, "version")
+
+        with self.assertRaises(MarketValidationError):
+            validate_meta(dict(meta, type="unknown"), "meta")
+
+    def test_api_levels_one_and_two_preserve_positive_integer_validation(self) -> None:
+        for plugin_type in ("data", "script", "code", "hook"):
+            _, version = _plugin_fixture(plugin_type)
+            # The market index keeps accepting future positive Int API levels.
+            for api_level in (1, 2, 3, 2_147_483_647):
+                with self.subTest(plugin_type=plugin_type, api_level=api_level):
+                    parsed = validate_version(dict(version, apiLevel=api_level), plugin_type, "version")
+                    self.assertEqual(parsed["apiLevel"], api_level)
+            for api_level in (0, -1, True, False, "2", 2.0, None, 2_147_483_648):
+                with self.subTest(plugin_type=plugin_type, api_level=api_level):
+                    with self.assertRaises(MarketValidationError):
+                        validate_version(dict(version, apiLevel=api_level), plugin_type, "version")
+
+    def test_script_and_hook_index_build_mirrors_sign_and_verify(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            d = pathlib.Path(td)
-            fake_scanner = d / "fake-scanner"
-            fake_pkg = d / "pkg.apk"
-            fake_pkg.write_bytes(b"apk")
-            entry = {"id": "com.example.app", "type": "code"}
-            version = {
-                "versionCode": 2,
-                "sha256": "a" * 64,
-                "signerFingerprint": "b" * 64,
-            }
-            fake_scanner.write_text(
-                "#!/bin/sh\n"
-                'printf \'{"schema":1,"accepted":true,"sha256":"' + "a" * 64 + '","type":"code",'
-                '"pluginId":"com.example.app","signerSha256":["' + "b" * 64 + '"],'
-                '"permissions":[],"endpoints":[]}\'\n',
-                encoding="utf-8",
-            )
-            os.chmod(fake_scanner, 0o755)
-            report = verify_package_with_scanner(fake_scanner, fake_pkg, entry, version)
-            self.assertTrue(report["accepted"])
+            root = pathlib.Path(td)
+            prefix = "https://mirror.example.com/theta"
+            _scaffold_repo(root, prefixes=[prefix])
+            priv, _, _ = _gen_ed25519_keypair(root / "keys")
+            fixtures = [_plugin_fixture(t) for t in ("script", "hook", "data", "code")]
+            hook_meta, hook_version = _plugin_fixture("hook")
+            fixtures.append((dict(hook_meta, id="com.example.unsignedhook"),
+                             dict(hook_version, signerFingerprint=None)))
+            for meta, version in fixtures:
+                _write_plugin(root, meta, dict(version, version="2.0.0", versionCode=10))
+                _write_plugin(root, meta, dict(version, versionCode=2))
 
-            # Real plugin-scanner emits "dex" for market "code" plugins
-            fake_dex_scanner = d / "fake-dex-scanner"
-            fake_dex_scanner.write_text(
-                "#!/bin/sh\n"
-                'printf \'{"schema":1,"accepted":true,"sha256":"' + "a" * 64 + '","type":"dex",'
-                '"pluginId":"com.example.app","signerSha256":["' + "b" * 64 + '"],'
-                '"permissions":[],"endpoints":[]}\'\n',
-                encoding="utf-8",
-            )
-            os.chmod(fake_dex_scanner, 0o755)
-            dex_report = verify_package_with_scanner(fake_dex_scanner, fake_pkg, entry, version)
-            self.assertTrue(dex_report["accepted"])
+            now = 1_764_660_000_000
+            raw = build_index(root, now_ms=now)
+            self.assertEqual(raw, build_index(root, now_ms=now))
+            parsed = validate_index_bytes(raw)
+            self.assertEqual([e["id"] for e in parsed["entries"]],
+                             sorted(meta["id"] for meta, _ in fixtures))
+            for entry in parsed["entries"]:
+                self.assertEqual([v["versionCode"] for v in entry["versions"]], [2, 10])
+                ext = "zip" if entry["type"] in {"data", "script"} else "apk"
+                expected = next(v for m, v in fixtures if m["id"] == entry["id"])
+                for version in entry["versions"]:
+                    self.assertEqual(version["apiLevel"], 2)
+                    self.assertEqual(version["signerFingerprint"], expected["signerFingerprint"])
+                    self.assertEqual(version["mirrors"], [
+                        f"{prefix}/packages/{entry['id']}/{version['versionCode']}/{'a' * 16}.{ext}",
+                        *expected["mirrors"],
+                    ])
 
-            # Signer mismatch fails closed
-            bad_version = dict(version, signerFingerprint="c" * 64)
+            idx_path, sig_path = root / "index.json", root / "index.json.sig"
+            idx_path.write_bytes(raw)
+            signature = sign_index_file(idx_path, sig_path, key_file=priv, keys_dir=root / "keys")
+            self.assertEqual(len(signature), ED25519_SIG_LEN)
+            info = verify_index_files(idx_path, sig_path, root / "keys", now_ms=now + 1000)
+            self.assertEqual(info["entries"], 5)
+
+    def test_script_index_rejects_apk_signer(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            _scaffold_repo(root)
+            meta, version = _plugin_fixture("script")
+            _write_plugin(root, meta, version)
+            parsed = validate_index_bytes(build_index(root))
+            parsed["entries"][0]["versions"][0]["signerFingerprint"] = "b" * 64
             with self.assertRaises(MarketValidationError):
-                verify_package_with_scanner(fake_scanner, fake_pkg, entry, bad_version)
+                validate_index_bytes(json.dumps(parsed).encode("utf-8"))
+            _write_plugin(root, meta, dict(version, signerFingerprint="b" * 64))
+            with self.assertRaises(MarketValidationError):
+                build_index(root)
+
+    def test_scanner_accepts_exact_types_and_signers(self) -> None:
+        cases = (
+            ("data", None, "data"), ("script", None, "script"),
+            ("code", "b" * 64, "code"), ("code", "b" * 64, "dex"),
+            ("hook", "b" * 64, "hook"), ("hook", None, "hook"),
+        )
+        for plugin_type, signer, scanner_type in cases:
+            entry, version = _plugin_fixture(plugin_type)
+            version["signerFingerprint"] = signer
+            expected = _scanner_report(entry, version, type=scanner_type)
+            proc = subprocess.CompletedProcess([], 0, json.dumps(expected), "")
+            with self.subTest(plugin_type=plugin_type, signer=signer, scanner_type=scanner_type):
+                with patch("validate_pr.subprocess.run", return_value=proc) as run:
+                    report = verify_package_with_scanner(
+                        pathlib.Path("scanner"), pathlib.Path("package"), entry, version
+                    )
+                    self.assertEqual(report, expected)
+                    run.assert_called_once_with(
+                        ["scanner", "package"], capture_output=True, text=True,
+                        check=False, timeout=180,
+                    )
+
+    def test_scanner_rejects_type_and_signer_mismatches(self) -> None:
+        cases = (("data", None), ("script", None), ("code", "b" * 64),
+                 ("hook", "b" * 64), ("hook", None))
+        for plugin_type, signer in cases:
+            entry, version = _plugin_fixture(plugin_type)
+            version["signerFingerprint"] = signer
+            expected_signers = [] if signer is None else [signer]
+            allowed_types = {"code", "dex"} if plugin_type == "code" else {plugin_type}
+            overrides = [
+                {"type": t} for t in ("data", "script", "code", "dex", "hook", None, "unknown")
+                if t not in allowed_types
+            ] + [
+                {"signerSha256": s} for s in (None, "", "b" * 64, [], [None],
+                                               ["b" * 64], ["c" * 64], ["b" * 64] * 2)
+                if s != expected_signers
+            ]
+            for override in overrides:
+                report = _scanner_report(entry, version, **override)
+                proc = subprocess.CompletedProcess([], 0, json.dumps(report), "")
+                with self.subTest(plugin_type=plugin_type, signer=signer, override=override):
+                    with patch("validate_pr.subprocess.run", return_value=proc):
+                        with self.assertRaises(MarketValidationError):
+                            verify_package_with_scanner(
+                                pathlib.Path("scanner"), pathlib.Path("package"), entry, version
+                            )
+
+    def test_scanner_verification_checks_exact_report_fields(self) -> None:
+        for plugin_type in ("data", "script", "code", "hook"):
+            entry, version = _plugin_fixture(plugin_type)
+            for override in ({"schema": 2}, {"accepted": False}, {"pluginId": "com.wrong.id"},
+                             {"sha256": "c" * 64}, {"signerSha256": None}):
+                report = _scanner_report(entry, version, **override)
+                proc = subprocess.CompletedProcess([], 0, json.dumps(report), "")
+                with self.subTest(plugin_type=plugin_type, override=override):
+                    with patch("validate_pr.subprocess.run", return_value=proc):
+                        with self.assertRaises(MarketValidationError):
+                            verify_package_with_scanner(
+                                pathlib.Path("scanner"), pathlib.Path("package"), entry, version
+                            )
+            proc = subprocess.CompletedProcess([], 1, json.dumps(_scanner_report(entry, version)), "")
+            with self.subTest(plugin_type=plugin_type, returncode=1):
+                with patch("validate_pr.subprocess.run", return_value=proc):
+                    with self.assertRaises(MarketValidationError):
+                        verify_package_with_scanner(
+                            pathlib.Path("scanner"), pathlib.Path("package"), entry, version
+                        )
+
+    def test_package_download_limits_extensions_and_sha_before_scan(self) -> None:
+        self.assertEqual(DATA_PACKAGE_MAX_BYTES, 16 * 1024 * 1024)
+        self.assertEqual(SCRIPT_PACKAGE_MAX_BYTES, 16 * 1024 * 1024)
+        self.assertEqual(CODE_PACKAGE_MAX_BYTES, 64 * 1024 * 1024)
+        for plugin_type, limit, ext in (("data", DATA_PACKAGE_MAX_BYTES, ".zip"),
+                                        ("script", SCRIPT_PACKAGE_MAX_BYTES, ".zip"),
+                                        ("code", CODE_PACKAGE_MAX_BYTES, ".apk"),
+                                        ("hook", CODE_PACKAGE_MAX_BYTES, ".apk")):
+            with self.subTest(plugin_type=plugin_type), tempfile.TemporaryDirectory() as td:
+                root = pathlib.Path(td)
+                _scaffold_repo(root)
+                entry, version = _plugin_fixture(plugin_type)
+                _write_plugin(root, entry, version)
+                scanner = pathlib.Path("scanner")
+                with patch("validate_pr.download_https_bounded", return_value=version["sha256"]) as download:
+                    with patch("validate_pr.verify_package_with_scanner", return_value={}) as scan:
+                        _, lines = validate_repository(root, fetch_packages=True, scanner_bin=scanner)
+                        download.assert_called_once()
+                        url, dest, max_bytes = download.call_args.args
+                        self.assertEqual(url, version["mirrors"][0])
+                        self.assertEqual(dest.suffix, ext)
+                        self.assertEqual(max_bytes, limit)
+                        scan.assert_called_once()
+                        self.assertEqual(scan.call_args.args[:2], (scanner, dest))
+                        self.assertIn("- Packages verified: **1**", lines)
+                with patch("validate_pr.download_https_bounded", return_value="c" * 64):
+                    with patch("validate_pr.verify_package_with_scanner") as scan:
+                        with self.assertRaisesRegex(MarketValidationError, "SHA-256 mismatch"):
+                            validate_repository(root, fetch_packages=True, scanner_bin=scanner)
+                        scan.assert_not_called()
 
     def test_actual_repo_validates_cleanly(self) -> None:
         parsed, _ = validate_repository(REPO_ROOT, require_keys=False)

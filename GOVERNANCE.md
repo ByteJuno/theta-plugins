@@ -4,6 +4,8 @@
 
 ## 1. 角色与审查门槛
 
+市场支持 `data`、`script`（免编译脚本 ZIP）、`code` 和 `hook`，支持 SDK API Level 1 与 2（`apiLevel: 2`）。`data` / `script` 的 `signerFingerprint` 必须为 `null`；`code` 必须提供 64 位小写十六进制指纹；`hook` 可为 `null`，有签名时必须提供并严格校验指纹。
+
 | 插件类型 | 常规审查要求 | 启动期（单人维护者） |
 |---|---|---|
 | **数据插件（`data`）** | 1 名审查员批准（逐项阅读外链、Skill 文本与配置） | 机主单人审查，索引标明 `reviewModel: "single_maintainer"` |

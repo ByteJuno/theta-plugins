@@ -34,6 +34,8 @@
 
 ## 提交插件或新版本
 
+支持 `data`（数据 ZIP）、`script`（免编译脚本 ZIP）、`code`（代码 APK）与 `hook`（Hook APK）四种插件类型，以及 SDK API Level 1 和 2（版本清单可填写 `"apiLevel": 2`；索引仍按正整数校验）。`data` / `script` 包体上限为 16 MiB，`signerFingerprint` 必须为 `null`；`code` / `hook` 上限为 64 MiB，`code` 必须填写 64 位小写十六进制签名指纹，`hook` 无签名时填 `null`，有签名时填写同样格式的指纹并严格匹配扫描结果。
+
 1. 在你的插件仓库给仓库添加 `theta-plugin` topic，通过 GitHub Actions 从精确源码 commit 构建包体并发布到 GitHub Releases（附带 artifact attestation）。
 2. Fork 本仓库并添加：
    - 首次上架：`plugins/<你的插件ID>/meta.json` + `plugins/<你的插件ID>/versions/<versionCode>.json`

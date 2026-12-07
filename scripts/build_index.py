@@ -69,7 +69,7 @@ def load_plugins(
                 )
             seen_codes.add(v["versionCode"])
             if extra_mirror_prefixes and not meta["revoked"] and not v["revoked"]:
-                ext = "zip" if meta["type"] == "data" else "apk"
+                ext = "zip" if meta["type"] in {"data", "script"} else "apk"
                 rel = f"packages/{meta['id']}/{v['versionCode']}/{v['sha256'][:16]}.{ext}"
                 prepended = [f"{prefix.rstrip('/')}/{rel}" for prefix in extra_mirror_prefixes]
                 merged: list[str] = []

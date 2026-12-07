@@ -22,6 +22,7 @@ from build_index import build_index
 from market_schema import (
     CODE_PACKAGE_MAX_BYTES,
     DATA_PACKAGE_MAX_BYTES,
+    SCRIPT_PACKAGE_MAX_BYTES,
     MarketValidationError,
     validate_index_bytes,
     validate_market_url,
@@ -121,15 +122,20 @@ def verify_package_with_scanner(
     signers = report.get("signerSha256")
     if not isinstance(signers, list):
         raise MarketValidationError("Scanner report missing signerSha256 array")
-    if entry["type"] == "data":
+    if entry["type"] in {"data", "script"}:
         if signers:
             raise MarketValidationError(
-                f"Data package {entry['id']} unexpectedly has APK signers: {signers}"
+                f"{entry['type']} package {entry['id']} unexpectedly has APK signers: {signers}"
             )
     else:
-        if signers != [version["signerFingerprint"]]:
+        expected_signers = (
+            []
+            if entry["type"] == "hook" and version["signerFingerprint"] is None
+            else [version["signerFingerprint"]]
+        )
+        if signers != expected_signers:
             raise MarketValidationError(
-                f"Scanner signerSha256 {signers} != [{version['signerFingerprint']}]"
+                f"Scanner signerSha256 {signers} != {expected_signers}"
             )
     return report
 
@@ -164,13 +170,16 @@ def validate_repository(
                     continue
                 if entry["revoked"]:
                     continue
-                limit = (
-                    DATA_PACKAGE_MAX_BYTES if entry["type"] == "data" else CODE_PACKAGE_MAX_BYTES
-                )
+                limit = {
+                    "data": DATA_PACKAGE_MAX_BYTES,
+                    "script": SCRIPT_PACKAGE_MAX_BYTES,
+                    "code": CODE_PACKAGE_MAX_BYTES,
+                    "hook": CODE_PACKAGE_MAX_BYTES,
+                }[entry["type"]]
                 for version in entry["versions"]:
                     if version["revoked"]:
                         continue
-                    ext = "zip" if entry["type"] == "data" else "apk"
+                    ext = "zip" if entry["type"] in {"data", "script"} else "apk"
                     dest = work / f"{entry['id']}-{version['versionCode']}.{ext}"
                     actual_sha = None
                     last_err: Exception | None = None
