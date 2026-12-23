@@ -89,3 +89,7 @@
 python3 -m unittest discover -s tests -v
 python3 scripts/validate_pr.py
 ```
+
+## 许可证
+
+本项目采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)。
