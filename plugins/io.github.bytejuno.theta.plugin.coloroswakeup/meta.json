@@ -1,0 +1,10 @@
+{
+  "id": "io.github.bytejuno.theta.plugin.coloroswakeup",
+  "type": "hook",
+  "name": "ColorOS 小布 / 电源键长按唤醒",
+  "summary": "Redirect ColorOS Breeno voice and power-key long-press wakeups into Theta with live API level 2 hook diagnostics.",
+  "author": "ByteJuno",
+  "repositoryUrl": "https://github.com/ByteJuno/theta-plugins",
+  "reportUrl": "https://github.com/ByteJuno/theta-plugins/issues",
+  "revoked": false
+}
