@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "versionCode": 3,
+  "apiLevel": 2,
+  "sha256": "f97f79b537c99699ee5d41df32b2cf35df423620bce46dcba5db6e41c558c1f2",
+  "signerFingerprint": "0a03e9518759eb79fcb57b6264010ed1eff1193d5eea23facfbc75378b2ddf6b",
+  "mirrors": [
+    "https://github.com/ByteJuno/theta-plugins/releases/download/coloros-wakeup-v1.0.0/theta-plugin-coloros-wakeup-1.0.0.apk"
+  ],
+  "reviewSummary": "reviewed_source",
+  "repositoryUrl": "https://github.com/ByteJuno/theta-plugins",
+  "commit": "4204de4b2e07005b1d96b14d32f1d22b5c9f7200",
+  "revoked": false
+}
