@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
   schedule:
-    # Auto-renew the 14-day validity window every 3 days even without new plugin PRs
-    - cron: '0 3 */3 * *'
+    # Refresh stats daily and continuously renew the 14-day index validity window
+    - cron: '0 3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -54,6 +54,7 @@ jobs:
         if: steps.check-keys.outputs.ready == 'true'
         env:
           INDEX_SIGNING_KEY_PEM: ${{ secrets.INDEX_SIGNING_KEY_PEM }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p dist/v1 dist/keys
           python3 scripts/build_index.py \
@@ -67,26 +68,17 @@ jobs:
             --index dist/v1/index.json \
             --sig dist/v1/index.json.sig \
             --keys-dir keys
+          python3 scripts/build_stats.py \
+            --root . \
+            --index dist/v1/index.json \
+            --prev-stats-url https://bytejuno.github.io/theta-plugins/v1/stats.json \
+            --out dist/v1/stats.json
+          python3 scripts/build_web.py \
+            --index dist/v1/index.json \
+            --stats dist/v1/stats.json \
+            --out dist/index.html
           cp keys/*.pub.der dist/keys/
           touch dist/.nojekyll
-          cat > dist/index.html <<'HTML'
-          <!doctype html>
-          <html lang="en">
-          <head>
-            <meta charset="utf-8" />
-            <meta name="viewport" content="width=device-width, initial-scale=1" />
-            <title>Theta Official Plugin Index</title>
-          </head>
-          <body>
-            <h1>Theta Official Plugin Index</h1>
-            <ul>
-              <li><a href="./v1/index.json">v1/index.json</a></li>
-              <li><a href="./v1/index.json.sig">v1/index.json.sig</a> (64-byte raw Ed25519 signature)</li>
-            </ul>
-            <p>Repository: <a href="https://github.com/ByteJuno/theta-plugins">ByteJuno/theta-plugins</a></p>
-          </body>
-          </html>
-          HTML
 
       - name: Setup Pages
         if: steps.check-keys.outputs.ready == 'true'

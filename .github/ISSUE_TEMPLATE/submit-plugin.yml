@@ -1,0 +1,90 @@
+name: Submit / Update Plugin · 投稿或更新插件
+description: Submit a new Theta plugin or publish a new version. Metadata, SHA-256, and signer fingerprints are extracted automatically from your release package.
+labels: ["plugin-submission"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        填写此表单后，GitHub Actions 会自动下载包体、运行格式与完整性校验（`plugin-scanner`），并自动生成索引 PR。无需手写 JSON 或手动计算 SHA-256。
+        Fill out this form to automatically validate your package and open a PR against `ByteJuno/theta-plugins`. `version`, `versionCode`, `apiLevel`, `sha256`, and `signerFingerprint` are extracted automatically.
+  - type: dropdown
+    id: submission_kind
+    attributes:
+      label: Submission Kind / 提交类型
+      options:
+        - "new (首次上架 / New plugin)"
+        - "update (发布新版本 / Update existing plugin)"
+    validations:
+      required: true
+  - type: input
+    id: plugin_id
+    attributes:
+      label: Plugin ID / 插件 ID
+      description: Must match the manifest id (reverse-domain format).
+      placeholder: io.github.alice.myplugin
+    validations:
+      required: true
+  - type: dropdown
+    id: plugin_type
+    attributes:
+      label: Plugin Type / 插件类型
+      options:
+        - "data (数据包：主题 / Skill / 人设 / MCP)"
+        - "script (免编译脚本 ZIP)"
+        - "code (Kotlin/dex APK)"
+        - "hook (Hook APK)"
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Display Name / 显示名称
+      description: Required for new plugins; leave blank for version updates.
+      placeholder: My Theta Plugin
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary / 简介
+      description: Required for new plugins; single-line description shown in the store (leave blank for updates).
+      placeholder: Concise description of what this plugin provides.
+  - type: input
+    id: author
+    attributes:
+      label: Author / 作者
+      description: Optional. Defaults to your GitHub username if left blank (leave blank for updates).
+      placeholder: Alice
+  - type: input
+    id: package_url
+    attributes:
+      label: Package HTTPS URL / 安装包直链
+      description: Direct HTTPS download URL (prefer GitHub Releases asset URL so download stats can be aggregated automatically).
+      placeholder: https://github.com/alice/myplugin/releases/download/v1.0.0/myplugin-1.0.0.zip
+    validations:
+      required: true
+  - type: input
+    id: repository_url
+    attributes:
+      label: Source Repository URL / 源码仓库地址
+      description: Public HTTPS repository URL.
+      placeholder: https://github.com/alice/myplugin
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Source Commit SHA / 源码 Commit
+      description: Full 40-char (or 64-char) lowercase Git commit SHA corresponding to the package.
+      placeholder: 0123456789abcdef0123456789abcdef01234567
+    validations:
+      required: true
+  - type: input
+    id: report_url
+    attributes:
+      label: Issue / Report URL / 问题反馈地址
+      description: Optional. Defaults to <repository_url>/issues when omitted.
+      placeholder: https://github.com/alice/myplugin/issues
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes / 补充说明
+      description: Optional changelog or verification notes.

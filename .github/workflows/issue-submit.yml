@@ -1,0 +1,109 @@
+name: Issue Submission to PR
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  submit:
+    if: contains(github.event.issue.labels.*.name, 'plugin-submission') && github.event.issue.state == 'open'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout theta-plugins
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25 for plugin-scanner
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Checkout ByteJuno/Theta scanner
+        uses: actions/checkout@v4
+        with:
+          repository: ByteJuno/Theta
+          path: _theta_scanner
+          fetch-depth: 1
+
+      - name: Build plugin-scanner CLI
+        working-directory: _theta_scanner
+        run: ./gradlew --no-daemon :plugin-scanner:installDist
+
+      - name: Download, scan, and generate index entry
+        id: prepare
+        continue-on-error: true
+        run: |
+          python3 scripts/issue_to_pr.py \
+            --root . \
+            --event-path "$GITHUB_EVENT_PATH" \
+            --scanner-bin _theta_scanner/plugin-scanner/build/install/plugin-scanner/bin/plugin-scanner \
+            --result-out submission-result.json 2> submission-error.txt
+
+      - name: Comment validation error on issue
+        if: steps.prepare.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          err = pathlib.Path("submission-error.txt").read_text(encoding="utf-8", errors="replace").strip()
+          msg = (
+              "自动校验未通过 / Automated validation failed:\n\n"
+              "```text\n"
+              + (err[-1800:] or "Unknown validation error")
+              + "\n```\n\n"
+              "请修正表单内容或重新上传安装包后，移除再重新添加 `plugin-submission` 标签（或新开投稿 Issue）以重试。\n"
+              "Please fix the fields or package, then remove and re-apply the `plugin-submission` label to retry."
+          )
+          pathlib.Path("issue-comment.md").write_text(msg, encoding="utf-8")
+          PY
+          gh issue comment "$ISSUE_NUMBER" --body-file issue-comment.md
+          exit 1
+
+      - name: Open or update pull request
+        if: steps.prepare.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          res = json.loads(pathlib.Path("submission-result.json").read_text(encoding="utf-8"))
+          pathlib.Path("pr-title.txt").write_text(res["title"], encoding="utf-8")
+          pathlib.Path("pr-body.md").write_text(res["body"], encoding="utf-8")
+          with open("submission.env", "w", encoding="utf-8") as fh:
+              fh.write(f"BRANCH={res['branch']}\n")
+              fh.write(f"PLUGIN_ID={res['pluginId']}\n")
+              fh.write(f"VERSION={res['version']}\n")
+              fh.write(f"VERSION_CODE={res['versionCode']}\n")
+          with open("files.txt", "w", encoding="utf-8") as fh:
+              for rel in res["files"]:
+                  fh.write(rel + "\n")
+          PY
+          set -a
+          source submission.env
+          set +a
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          while IFS= read -r rel; do
+            git add -- "$rel"
+          done < files.txt
+          git commit -m "$(cat pr-title.txt)"
+          git push --force origin "$BRANCH"
+          EXISTING="$(gh pr list --head "$BRANCH" --state open --json url --jq '.[0].url // empty')"
+          if [[ -n "$EXISTING" ]]; then
+            PR_URL="$EXISTING"
+            gh pr edit "$EXISTING" --title "$(cat pr-title.txt)" --body-file pr-body.md
+          else
+            PR_URL="$(gh pr create --base main --head "$BRANCH" --title "$(cat pr-title.txt)" --body-file pr-body.md)"
+          fi
+          printf '已自动校验并生成 PR / Automated PR created: %s\n\n- Plugin: `%s` v`%s` (`%s`)\n' \
+            "$PR_URL" "$PLUGIN_ID" "$VERSION" "$VERSION_CODE" > issue-comment.md
+          gh issue comment "$ISSUE_NUMBER" --body-file issue-comment.md
