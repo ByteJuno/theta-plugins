@@ -94,6 +94,12 @@
 
 > **注意**：`revoked` 为 `false` 时请**省略** `revokedReason` 字段（不要写 `null`）；`revoked` 为 `true` 时必须提供非空 `revokedReason`。
 
+## 插件图标（可选）
+
+将透明背景的 `icon.png` 或 `icon.webp` 放在 `plugins/<插件 ID>/` 下，与插件元数据一起提交。建议使用 128 × 128 静态图片，宽高各不超过 512 像素，文件不超过 12 KiB。两者同时存在时优先 PNG。
+
+构建器将预览写入 `v1/stats.json` 的 `plugins[插件 ID].iconBase64`，供发现页和网页使用。缺图、文件头不符合要求或统计文件剩余空间不足时会跳过预览。图标不参与签名索引、安装校验或身份认证。安装后的图标由插件包独立提供。
+
 ## 首次启用签名与 GitHub Pages
 
 请按 [keys/README.md](keys/README.md) 在本机生成 Ed25519 密钥对，将私钥写入 `index-signing` 环境的 `INDEX_SIGNING_KEY_PEM` Secret，并提交 `keys/official-v1.pub.der` 到 `main`，随后 `publish-index.yml` 将自动签发并上线索引。

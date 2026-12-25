@@ -252,6 +252,8 @@ def render_web_html(
       gap: 8px;
     }}
     .card-title {{
+      flex: 1;
+      overflow-wrap: anywhere;
       margin: 0;
       font-size: 17px;
       font-weight: 650;
@@ -662,6 +664,15 @@ def render_web_html(
         filtered.forEach(function (entry) {{
           var card = el("article", {{ className: "card" }});
           var head = el("div", {{ className: "card-head" }});
+          var st = statsMap[entry.id] || null;
+          if (st && st.iconBase64) {{
+            var mime = st.iconBase64.startsWith("iVBOR") ? "image/png" : "image/webp";
+            var icon = el("img", {{ alt: "", width: 26, height: 26, loading: "lazy" }});
+            icon.style.objectFit = "contain";
+            icon.onerror = function () {{ icon.remove(); }};
+            icon.src = "data:" + mime + ";base64," + st.iconBase64;
+            head.appendChild(icon);
+          }}
           head.appendChild(el("h2", {{ className: "card-title" }}, entry.name || entry.id));
           var badges = el("div", {{ className: "badges" }});
           badges.appendChild(el("span", {{ className: "badge" }}, typeLabel(t, entry.type)));
@@ -672,7 +683,6 @@ def render_web_html(
           card.appendChild(el("p", {{ className: "summary" }}, entry.summary || ""));
 
           var ver = latestVersion(entry);
-          var st = statsMap[entry.id] || null;
           var statsRow = el("div", {{ className: "stats-row" }});
           statsRow.appendChild(el("span", null, t.by(entry.author || "")));
           if (ver) {{

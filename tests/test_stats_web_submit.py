@@ -57,6 +57,29 @@ def _make_zip(path: pathlib.Path, files: dict[str, bytes]) -> str:
 
 
 class BuildStatsTest(unittest.TestCase):
+    def test_optional_local_icons(self) -> None:
+        pid = "io.github.bytejuno.theta.plugin.hapi"
+        index = {"entries": [{"id": pid}]}
+        with tempfile.TemporaryDirectory() as work:
+            root = pathlib.Path(work)
+            path = root / "plugins" / pid / "icon.png"
+            path.parent.mkdir(parents=True)
+            def stats():
+                raw = build_stats(index, offline=True, repo_root=root)
+                return validate_stats_bytes(raw)["plugins"][pid]
+            self.assertNotIn("iconBase64", stats())
+            png = (REPO_ROOT / "plugins" / pid / "icon.png").read_bytes()
+            path.write_bytes(png)
+            self.assertTrue(stats()["iconBase64"].startswith("iVBOR"))
+            for bad in (b"invalid", png + bytes(12288), png[:16] + (513).to_bytes(4, "big") + png[20:]):
+                path.write_bytes(bad)
+                self.assertNotIn("iconBase64", stats())
+            path.unlink()
+            path.with_suffix(".webp").write_bytes(bytes.fromhex(
+                "524946461e000000574542505650384c110000002f0000000007d0fffeff5740101000000000"
+            ))
+            self.assertTrue(stats()["iconBase64"].startswith("UklG"))
+
     def test_url_parsers(self) -> None:
         self.assertEqual(
             parse_github_release_asset(
