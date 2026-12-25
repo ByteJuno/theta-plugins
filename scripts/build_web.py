@@ -410,6 +410,7 @@ def render_web_html(
     <footer>
       <div id="footer-note"></div>
       <div style="display:flex;flex-wrap:wrap;gap:14px;">
+        <a href="https://t.me/AndroidTheta" target="_blank" rel="noopener noreferrer">Telegram</a>
         <a id="repo-link" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="./v1/index.json">v1/index.json</a>
         <a href="./v1/index.json.sig">v1/index.json.sig</a>
