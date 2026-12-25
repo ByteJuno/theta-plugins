@@ -3,6 +3,7 @@
 官方 **Theta** 插件市场静态签名索引仓库（无后端服务器、纯 GitHub Pages + GitHub Releases 分发、Ed25519 签名防篡改、14 天有效期防旧索引回放）。
 
 - **主项目**：[ByteJuno/Theta](https://github.com/ByteJuno/Theta)
+- **Telegram 频道**：[t.me/AndroidTheta](https://t.me/AndroidTheta)（版本公告、测试包与插件动态）
 - **网页版插件目录**：[bytejuno.github.io/theta-plugins](https://bytejuno.github.io/theta-plugins/)（支持中英双语、搜索、分类、按下载量/更新时间排序）
 - **已签名索引与统计地址**（启用密钥后自动发布）：
   - `https://bytejuno.github.io/theta-plugins/v1/index.json`
