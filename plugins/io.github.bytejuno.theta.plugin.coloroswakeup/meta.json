@@ -1,10 +1,11 @@
 {
   "id": "io.github.bytejuno.theta.plugin.coloroswakeup",
   "type": "code",
-  "name": "ColorOS 唤醒（电源键 & 小布）",
-  "summary": "Unified ColorOS power-key long-press (system_server) and Breeno voice wakeup (com.heytap.speechassist) hybrid plugin with native ThetaUi settings and live API level 2 hook diagnostics.",
+  "name": "ColorOS 唤醒（已退役，请改用 ColorOS 深度集成套件）",
+  "summary": "Retired legacy wakeup plugin. Superseded by io.github.bytejuno.theta.plugin.coloros (ColorOS 深度集成套件).",
   "author": "ByteJuno",
-  "repositoryUrl": "https://github.com/ByteJuno/theta-plugins",
-  "reportUrl": "https://github.com/ByteJuno/theta-plugins/issues",
-  "revoked": false
+  "repositoryUrl": "https://github.com/ByteJuno/theta-plugin-coloros",
+  "reportUrl": "https://github.com/ByteJuno/theta-plugin-coloros/issues",
+  "revoked": true,
+  "revokedReason": "Superseded by io.github.bytejuno.theta.plugin.coloros (ColorOS 深度集成套件). Please install the unified ColorOS suite plugin and uninstall this legacy package."
 }
