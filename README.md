@@ -3,9 +3,11 @@
 官方 **Theta** 插件市场静态签名索引仓库（无后端服务器、纯 GitHub Pages + GitHub Releases 分发、Ed25519 签名防篡改、14 天有效期防旧索引回放）。
 
 - **主项目**：[ByteJuno/Theta](https://github.com/ByteJuno/Theta)
-- **已签名索引地址**（启用密钥后自动发布）：
+- **网页版插件目录**：[bytejuno.github.io/theta-plugins](https://bytejuno.github.io/theta-plugins/)（支持中英双语、搜索、分类、按下载量/更新时间排序）
+- **已签名索引与统计地址**（启用密钥后自动发布）：
   - `https://bytejuno.github.io/theta-plugins/v1/index.json`
   - `https://bytejuno.github.io/theta-plugins/v1/index.json.sig`（64 字节裸 Ed25519 签名）
+  - `https://bytejuno.github.io/theta-plugins/v1/stats.json`（旁路公开下载量与独立仓 Stars 统计，不影响旧版客户端严格验签）
 - **发布指南与扫描规则**：见 [PLUGIN_PUBLISHING.md](https://github.com/ByteJuno/Theta/blob/main/docs/PLUGIN_PUBLISHING.md)
 
 ## 仓库结构
@@ -23,16 +25,28 @@
 ├── scripts/
 │   ├── market_schema.py        # 与 Theta MarketIndex.kt 逐项对齐的严格校验器
 │   ├── build_index.py          # 确定性构建 v1/index.json（单调时间戳防回滚）
+│   ├── build_stats.py          # 聚合 GitHub Releases 下载量与独立仓 Stars 到 v1/stats.json
+│   ├── build_web.py            # 生成零外链、双语、防 XSS 的静态网页版插件商店
+│   ├── issue_to_pr.py          # 将投稿 Issue 表单自动校验并转化为索引 PR 文件
 │   ├── sign_index.py           # 生成 64 字节 Ed25519 裸签名并自验
 │   ├── verify_index.py         # 离线验签与有效期校验
 │   └── validate_pr.py          # PR 校验 + 包体下载哈希校验 + plugin-scanner 集成
 └── .github/workflows/
     ├── pr-validate.yml         # PR 只读门禁（零密钥）
-    ├── publish-index.yml       # main 合并实时发布 + 每 3 天自动续签部署 GitHub Pages
+    ├── issue-submit.yml        # 投稿 Issue 自动拉包、扫描并创建 PR（零签名密钥）
+    ├── publish-index.yml       # main 合并实时发布 + 每日刷新统计与续签部署 GitHub Pages
     └── periodic-rescan.yml     # 每周用最新 plugin-scanner 重扫全部在架版本
 ```
 
 ## 提交插件或新版本
+
+支持 **Issue 表单一键投稿**（推荐）和 **手动提交 PR** 两种方式。
+
+### 方式一：Issue 表单自动投稿（推荐）
+
+打开 [Submit / Update Plugin](https://github.com/ByteJuno/theta-plugins/issues/new?template=submit-plugin.yml)，填写插件 ID、类型、安装包直链、源码仓库与 Commit SHA。`issue-submit.yml` 会自动下载包体、从清单提取 `version` / `versionCode` / `apiLevel`、计算 `SHA-256`、调用 `plugin-scanner` 校验并提取 APK 签名指纹，然后自动打开标准 PR（维护者审核合入即可上线）。
+
+### 方式二：手动提交 PR
 
 支持 `data`（数据 ZIP）、`script`（免编译脚本 ZIP）、`code`（代码 APK）与 `hook`（Hook APK）四种插件类型，以及 SDK API Level 1 和 2（版本清单可填写 `"apiLevel": 2`；索引仍按正整数校验）。`data` / `script` 包体上限为 16 MiB，`signerFingerprint` 必须为 `null`；`code` / `hook` 上限为 64 MiB，`code` 必须填写 64 位小写十六进制签名指纹，`hook` 无签名时填 `null`，有签名时填写同样格式的指纹并严格匹配扫描结果。
 
