@@ -7,6 +7,7 @@ continue to parse and verify the signed index without any schema change.
 from __future__ import annotations
 
 import argparse
+import base64
 from datetime import datetime, timezone
 import json
 import os
@@ -35,7 +36,7 @@ from market_schema import (
 
 STATS_MAX_BYTES = 1 * 1024 * 1024
 STATS_TOP_KEYS = frozenset({"schema", "generatedAtEpochMs", "plugins"})
-STATS_PLUGIN_KEYS = frozenset({"downloads", "stars", "latestPublishedAtEpochMs", "versions"})
+STATS_PLUGIN_KEYS = frozenset({"downloads", "stars", "latestPublishedAtEpochMs", "versions", "iconBase64"})
 STATS_VERSION_KEYS = frozenset({"downloads", "publishedAtEpochMs"})
 
 RELEASE_ASSET_PATH_RE = re.compile(r"^/([^/]+)/([^/]+)/releases/download/([^/]+)/(.+)$")
@@ -116,6 +117,48 @@ def _validate_optional_nonneg_int(obj: dict[str, Any], key: str, ctx: str) -> in
     return value
 
 
+ICON_MAX_BYTES = 12 * 1024
+
+
+def valid_icon_header(raw: bytes) -> bool:
+    """Bound dimensions before publication. Clients still validate the actual decode."""
+    if not 24 <= len(raw) <= ICON_MAX_BYTES:
+        return False
+    if raw.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"):
+        width = int.from_bytes(raw[16:20], "big")
+        height = int.from_bytes(raw[20:24], "big")
+    elif raw[:4] == b"RIFF" and raw[8:12] == b"WEBP" and len(raw) >= 30:
+        if raw[12:16] == b"VP8X":
+            width = 1 + int.from_bytes(raw[24:27], "little")
+            height = 1 + int.from_bytes(raw[27:30], "little")
+        elif raw[12:16] == b"VP8L" and raw[20] == 0x2F:
+            bits = int.from_bytes(raw[21:25], "little")
+            width, height = (bits & 16383) + 1, ((bits >> 14) & 16383) + 1
+        elif raw[12:16] == b"VP8 " and raw[23:26] == b"\x9d\x01\x2a":
+            width = int.from_bytes(raw[26:28], "little") & 16383
+            height = int.from_bytes(raw[28:30], "little") & 16383
+        else:
+            return False
+    else:
+        return False
+    return 0 < width <= 512 and 0 < height <= 512
+
+
+def read_icon(root: pathlib.Path, plugin_id: str) -> str | None:
+    folder = root / "plugins" / plugin_id
+    if folder.is_symlink() or folder.resolve().parent != (root / "plugins").resolve():
+        return None
+    for name in ("icon.png", "icon.webp"):
+        path = folder / name
+        if path.is_symlink() or not path.is_file():
+            continue
+        with path.open("rb") as src:
+            raw = src.read(ICON_MAX_BYTES + 1)
+        if valid_icon_header(raw):
+            return base64.b64encode(raw).decode("ascii")
+    return None
+
+
 def validate_stats_bytes(raw: bytes) -> dict[str, Any]:
     """Strictly validate v1/stats.json payload."""
     obj = loads_strict_json(raw, max_bytes=STATS_MAX_BYTES)
@@ -134,6 +177,14 @@ def validate_stats_bytes(raw: bytes) -> dict[str, Any]:
             raise MarketValidationError("stats: plugin entries must be objects keyed by id")
         ctx = f"stats.plugins[{plugin_id}]"
         require_allowed_keys(p_obj, STATS_PLUGIN_KEYS, ctx)
+        if "iconBase64" in p_obj:
+            icon = p_obj["iconBase64"]
+            try:
+                valid = isinstance(icon, str) and valid_icon_header(base64.b64decode(icon, validate=True))
+            except ValueError:
+                valid = False
+            if not valid:
+                raise MarketValidationError(f"{ctx}: invalid icon")
         downloads = require_int(p_obj, "downloads", ctx)
         if downloads < 0:
             raise MarketValidationError(f"{ctx}: downloads must be >= 0")
@@ -224,6 +275,7 @@ def build_stats(
     github_token: str | None = None,
     fetch_json: Callable[[str, str | None], dict[str, Any]] | None = None,
     offline: bool = False,
+    repo_root: pathlib.Path | None = None,
 ) -> bytes:
     timestamp = int(time.time() * 1000) if now_ms is None else now_ms
     prev_map = prev_plugins if isinstance(prev_plugins, dict) else {}
@@ -363,6 +415,15 @@ def build_stats(
         "plugins": plugins_out,
     }
     encoded = (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    # Keep the existing 1 MiB companion budget. Statistics always take priority.
+    if repo_root is not None:
+        remaining = STATS_MAX_BYTES - len(encoded)
+        for plugin_id, item in plugins_out.items():
+            icon = read_icon(repo_root, plugin_id)
+            if icon and len(icon) + 32 <= remaining:
+                item["iconBase64"] = icon
+                remaining -= len(icon) + 32
+        encoded = (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     validate_stats_bytes(encoded)
     return encoded
 
@@ -396,6 +457,7 @@ def main(argv: list[str] | None = None) -> int:
         shared_repos=load_shared_repos(args.root),
         github_token=token,
         offline=args.offline,
+        repo_root=args.root,
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(raw)
