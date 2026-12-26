@@ -2,7 +2,7 @@
   "id": "io.github.bytejuno.theta.plugin.coloros",
   "type": "code",
   "name": "ColorOS 深度集成套件",
-  "summary": "Unified ColorOS deep-hook & AI Memory integration plugin (API Level 2): power-key wakeup, Breeno & ColorOS Direct capture, SystemUI nav assist, Accessibility keep-alive guard, background Virtual Display patch, and ColorOS AI Memory read-only Agent tools.",
+  "summary": "Unified ColorOS deep-hook & AI Memory integration plugin (API Level 2): power-key wakeup (yields to Theta Power), Breeno & ColorOS Direct capture, SystemUI nav assist, background Virtual Display patch, and ColorOS AI Memory read-only Agent tools. Wake destination and accessibility keep-alive follow Theta built-in settings.",
   "author": "ByteJuno",
   "repositoryUrl": "https://github.com/ByteJuno/theta-plugin-coloros",
   "reportUrl": "https://github.com/ByteJuno/theta-plugin-coloros/issues",
