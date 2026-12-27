@@ -1,0 +1,10 @@
+{
+  "id": "io.github.bytejuno.theta.plugin.magpie",
+  "type": "code",
+  "name": "Magpie 网关",
+  "summary": "Thin-wrapper Magpie AI Gateway plugin (API Level 2): on-demand upstream binary download from yetone/magpie-releases, Root direct / Theta Linux / Remote gateway modes, automatic Theta model picker sync, and Agent status/control tools.",
+  "author": "ByteJuno",
+  "repositoryUrl": "https://github.com/ByteJuno/theta-plugin-magpie",
+  "reportUrl": "https://github.com/ByteJuno/theta-plugin-magpie/issues",
+  "revoked": false
+}
