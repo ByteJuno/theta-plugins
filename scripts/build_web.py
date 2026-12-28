@@ -64,6 +64,8 @@ def render_web_html(
       --accent-soft: #e8f0ff;
       --danger: #b42318;
       --danger-soft: #fee4e2;
+      --icon-bg: #f4f5f7;
+      --icon-border: rgba(16, 24, 40, 0.08);
       --radius: 16px;
       --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 8px 24px rgba(16, 24, 40, 0.04);
     }}
@@ -79,6 +81,8 @@ def render_web_html(
         --accent-soft: rgba(110, 168, 255, 0.16);
         --danger: #f97066;
         --danger-soft: rgba(249, 112, 102, 0.16);
+        --icon-bg: rgba(255, 255, 255, 0.92);
+        --icon-border: rgba(255, 255, 255, 0.24);
         --shadow: none;
       }}
     }}
@@ -247,9 +251,19 @@ def render_web_html(
     }}
     .card-head {{
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
+    }}
+    .card-icon {{
+      width: 34px;
+      height: 34px;
+      padding: 4px;
+      border-radius: 9px;
+      object-fit: contain;
+      flex-shrink: 0;
+      background: var(--icon-bg);
+      border: 1px solid var(--icon-border);
     }}
     .card-title {{
       flex: 1;
@@ -667,8 +681,7 @@ def render_web_html(
           var st = statsMap[entry.id] || null;
           if (st && st.iconBase64) {{
             var mime = st.iconBase64.startsWith("iVBOR") ? "image/png" : "image/webp";
-            var icon = el("img", {{ alt: "", width: 26, height: 26, loading: "lazy" }});
-            icon.style.objectFit = "contain";
+            var icon = el("img", {{ className: "card-icon", alt: "", width: 34, height: 34, loading: "lazy" }});
             icon.onerror = function () {{ icon.remove(); }};
             icon.src = "data:" + mime + ";base64," + st.iconBase64;
             head.appendChild(icon);
