@@ -40,7 +40,12 @@ jobs:
           ids = sorted({
               pathlib.Path(line).parts[1]
               for line in out.splitlines()
-              if line.startswith("plugins/") and len(pathlib.Path(line).parts) >= 3
+              if line.startswith("plugins/")
+              and len(pathlib.Path(line).parts) >= 3
+              and (
+                  pathlib.Path(line).parts[2] == "meta.json"
+                  or pathlib.Path(line).parts[2] == "versions"
+              )
           })
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
               fh.write(f"has_plugins={'true' if ids else 'false'}\n")
