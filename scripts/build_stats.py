@@ -36,7 +36,7 @@ from market_schema import (
 
 STATS_MAX_BYTES = 1 * 1024 * 1024
 STATS_TOP_KEYS = frozenset({"schema", "generatedAtEpochMs", "plugins"})
-STATS_PLUGIN_KEYS = frozenset({"downloads", "stars", "latestPublishedAtEpochMs", "versions", "iconBase64"})
+STATS_PLUGIN_KEYS = frozenset({"downloads", "stars", "latestPublishedAtEpochMs", "versions", "iconBase64", "locales"})
 STATS_VERSION_KEYS = frozenset({"downloads", "publishedAtEpochMs"})
 
 RELEASE_ASSET_PATH_RE = re.compile(r"^/([^/]+)/([^/]+)/releases/download/([^/]+)/(.+)$")
@@ -118,6 +118,59 @@ def _validate_optional_nonneg_int(obj: dict[str, Any], key: str, ctx: str) -> in
 
 
 ICON_MAX_BYTES = 12 * 1024
+LOCALES_MAX_BYTES = 16 * 1024
+LOCALES_MAX_COUNT = 16
+LOCALE_TAG_RE = re.compile(r"^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$")
+LOCALE_ENTRY_KEYS = frozenset({"name", "summary"})
+
+
+def _validate_locale_text(value: Any, max_len: int, ctx: str) -> str:
+    if not isinstance(value, str):
+        raise MarketValidationError(f"{ctx}: must be a string")
+    if not value.strip() or len(value) > max_len or any(ord(ch) < 0x20 for ch in value):
+        raise MarketValidationError(f"{ctx}: invalid string value")
+    return value
+
+
+def validate_locales_obj(obj: Any, ctx: str) -> dict[str, dict[str, str]]:
+    """Validate optional per-plugin BCP-47 localization table."""
+    if not isinstance(obj, dict) or not (1 <= len(obj) <= LOCALES_MAX_COUNT):
+        raise MarketValidationError(f"{ctx}: 'locales' must be an object with 1..{LOCALES_MAX_COUNT} entries")
+    cleaned: dict[str, dict[str, str]] = {}
+    for raw_tag, raw_entry in obj.items():
+        if not isinstance(raw_tag, str):
+            raise MarketValidationError(f"{ctx}: locale tag must be a string")
+        tag = raw_tag.strip().replace("_", "-").lower()
+        if not LOCALE_TAG_RE.fullmatch(tag):
+            raise MarketValidationError(f"{ctx}: invalid locale tag '{raw_tag}'")
+        if tag in cleaned:
+            raise MarketValidationError(f"{ctx}: duplicate locale tag '{tag}'")
+        if not isinstance(raw_entry, dict):
+            raise MarketValidationError(f"{ctx}.{tag}: locale entry must be an object")
+        require_allowed_keys(raw_entry, LOCALE_ENTRY_KEYS, f"{ctx}.{tag}")
+        if not raw_entry:
+            raise MarketValidationError(f"{ctx}.{tag}: locale entry must include 'name' or 'summary'")
+        item: dict[str, str] = {}
+        if "name" in raw_entry:
+            item["name"] = _validate_locale_text(raw_entry["name"], 200, f"{ctx}.{tag}.name")
+        if "summary" in raw_entry:
+            item["summary"] = _validate_locale_text(raw_entry["summary"], 2048, f"{ctx}.{tag}.summary")
+        cleaned[tag] = item
+    return cleaned
+
+
+def read_locales(root: pathlib.Path, plugin_id: str) -> dict[str, dict[str, str]] | None:
+    folder = root / "plugins" / plugin_id
+    if folder.is_symlink() or folder.resolve().parent != (root / "plugins").resolve():
+        return None
+    path = folder / "i18n.json"
+    if path.is_symlink():
+        raise MarketValidationError(f"{path}: symlink is not allowed")
+    if not path.is_file():
+        return None
+    raw = path.read_bytes()
+    parsed = loads_strict_json(raw, max_bytes=LOCALES_MAX_BYTES)
+    return validate_locales_obj(parsed, str(path))
 
 
 def valid_icon_header(raw: bytes) -> bool:
@@ -177,6 +230,8 @@ def validate_stats_bytes(raw: bytes) -> dict[str, Any]:
             raise MarketValidationError("stats: plugin entries must be objects keyed by id")
         ctx = f"stats.plugins[{plugin_id}]"
         require_allowed_keys(p_obj, STATS_PLUGIN_KEYS, ctx)
+        if "locales" in p_obj:
+            validate_locales_obj(p_obj["locales"], f"{ctx}.locales")
         if "iconBase64" in p_obj:
             icon = p_obj["iconBase64"]
             try:
@@ -415,9 +470,17 @@ def build_stats(
         "plugins": plugins_out,
     }
     encoded = (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
-    # Keep the existing 1 MiB companion budget. Statistics always take priority.
+    # Keep the existing 1 MiB companion budget. Statistics always take priority,
+    # followed by localized metadata, then optional preview icons.
     if repo_root is not None:
         remaining = STATS_MAX_BYTES - len(encoded)
+        for plugin_id, item in plugins_out.items():
+            locales = read_locales(repo_root, plugin_id)
+            if locales:
+                cost = len(json.dumps({"locales": locales}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + 16
+                if cost <= remaining:
+                    item["locales"] = locales
+                    remaining -= cost
         for plugin_id, item in plugins_out.items():
             icon = read_icon(repo_root, plugin_id)
             if icon and len(icon) + 32 <= remaining:

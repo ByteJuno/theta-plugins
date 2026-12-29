@@ -1,0 +1,10 @@
+{
+  "zh": {
+    "name": "PC Bridge 电脑桥接",
+    "summary": "基于 TLS 1.3 与证书固定的 Android–PC 反向隧道桥接插件，支持一键扫码配对、多电脑配置与实时连接诊断。"
+  },
+  "en": {
+    "name": "PC Bridge",
+    "summary": "TLS 1.3 certificate-pinned ADB reverse tunnel bridge between Theta on Android and your PC, with one-tap pairing, multi-PC profiles, and live diagnostics."
+  }
+}
