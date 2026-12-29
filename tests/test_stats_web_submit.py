@@ -547,6 +547,81 @@ class IssueToPrTest(unittest.TestCase):
             self.assertEqual(res_hook["version"], "4")
             self.assertEqual(res_hook["versionCode"], 4)
 
+    def test_optional_locales_validation_and_web_rendering(self) -> None:
+        from validate_pr import validate_repository
+
+        pid = "io.github.bytejuno.theta.plugin.hapi"
+        index = {"schema": 1, "generatedAtEpochMs": 1, "expiresAtEpochMs": 2, "reviewModel": "single_maintainer", "entries": [{"id": pid, "type": "code", "name": "HAPI", "summary": "English fallback", "author": "ByteJuno", "repositoryUrl": "https://github.com/ByteJuno/theta-plugins", "reportUrl": "https://github.com/ByteJuno/theta-plugins/issues", "revoked": False, "versions": []}]}
+        with tempfile.TemporaryDirectory() as work:
+            root = pathlib.Path(work)
+            _scaffold_repo(root)
+            i18n = root / "plugins" / pid / "i18n.json"
+            i18n.parent.mkdir(parents=True)
+            _write_json(
+                i18n,
+                {
+                    "ZH_CN": {"name": "HAPI 中文", "summary": "中文简介"},
+                    "en": {"name": "HAPI EN", "summary": "English summary"},
+                },
+            )
+            raw = build_stats(index, offline=True, repo_root=root)
+            parsed = validate_stats_bytes(raw)
+            self.assertEqual(parsed["plugins"][pid]["locales"]["zh-cn"]["name"], "HAPI 中文")
+            self.assertEqual(parsed["plugins"][pid]["locales"]["en"]["summary"], "English summary")
+
+            html = render_web_html(index, parsed)
+            self.assertIn("resolveLocaleText", html)
+            self.assertIn("collectSearchFields", html)
+            self.assertIn("HAPI 中文", html)
+
+            # Invalid locale tag rejected by both build_stats and validate_repository
+            _write_json(i18n, {"invalid_tag_123!": {"name": "Bad"}})
+            with self.assertRaises(MarketValidationError):
+                build_stats(index, offline=True, repo_root=root)
+
+            # Unknown field rejected
+            _write_json(i18n, {"zh": {"name": "Ok", "extra": "Nope"}})
+            with self.assertRaises(MarketValidationError):
+                build_stats(index, offline=True, repo_root=root)
+
+            # Oversized file rejected
+            i18n.write_text(json.dumps({"zh": {"summary": "x" * 17000}}), encoding="utf-8")
+            with self.assertRaises(MarketValidationError):
+                build_stats(index, offline=True, repo_root=root)
+
+            # Malformed i18n.json inside a real plugin entry fails validate_repository
+            _write_json(
+                root / "plugins" / pid / "meta.json",
+                {
+                    "id": pid,
+                    "type": "code",
+                    "name": "HAPI",
+                    "summary": "Summary",
+                    "author": "ByteJuno",
+                    "repositoryUrl": "https://github.com/ByteJuno/theta-plugins",
+                    "reportUrl": "https://github.com/ByteJuno/theta-plugins/issues",
+                    "revoked": False,
+                },
+            )
+            _write_json(
+                root / "plugins" / pid / "versions" / "1.json",
+                {
+                    "version": "1.0.0",
+                    "versionCode": 1,
+                    "apiLevel": 2,
+                    "sha256": "a" * 64,
+                    "signerFingerprint": "b" * 64,
+                    "mirrors": ["https://github.com/ByteJuno/theta-plugins/releases/download/v1/hapi.apk"],
+                    "reviewSummary": "reviewed_source",
+                    "repositoryUrl": "https://github.com/ByteJuno/theta-plugins",
+                    "commit": "c" * 40,
+                    "revoked": False,
+                },
+            )
+            _write_json(i18n, {"zh": {}})
+            with self.assertRaises(MarketValidationError):
+                validate_repository(root)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -641,13 +641,51 @@ def render_web_html(
         }});
       }}
 
+      function resolveLocaleText(entry, st, lang) {{
+        var locales = st && st.locales && typeof st.locales === "object" ? st.locales : null;
+        var name = entry.name || entry.id;
+        var summary = entry.summary || "";
+        if (!locales) return {{ name: name, summary: summary }};
+        var normalized = String(lang || "").trim().replace(/_/g, "-").toLowerCase();
+        var parts = normalized ? normalized.split("-") : [];
+        var candidates = [];
+        for (var i = parts.length; i >= 1; i--) {{
+          var cand = parts.slice(0, i).join("-");
+          if (candidates.indexOf(cand) === -1) candidates.push(cand);
+        }}
+        var resolvedName = null;
+        var resolvedSummary = null;
+        candidates.forEach(function (tag) {{
+          var item = locales[tag];
+          if (!item || typeof item !== "object") return;
+          if (!resolvedName && typeof item.name === "string" && item.name.trim()) resolvedName = item.name;
+          if (!resolvedSummary && typeof item.summary === "string" && item.summary.trim()) resolvedSummary = item.summary;
+        }});
+        return {{ name: resolvedName || name, summary: resolvedSummary || summary }};
+      }}
+
+      function collectSearchFields(entry, st) {{
+        var fields = [entry.name, entry.id, entry.author, entry.summary];
+        var locales = st && st.locales && typeof st.locales === "object" ? st.locales : null;
+        if (locales) {{
+          Object.keys(locales).forEach(function (tag) {{
+            var item = locales[tag];
+            if (!item || typeof item !== "object") return;
+            if (typeof item.name === "string") fields.push(item.name);
+            if (typeof item.summary === "string") fields.push(item.summary);
+          }});
+        }}
+        return fields;
+      }}
+
       function renderGrid() {{
         var t = COPY[state.lang];
         var q = state.query.trim().toLowerCase();
         var filtered = entries.filter(function (entry) {{
           if (state.type && entry.type !== state.type) return false;
           if (!q) return true;
-          return [entry.name, entry.id, entry.author, entry.summary].some(function (field) {{
+          var st = statsMap[entry.id] || null;
+          return collectSearchFields(entry, st).some(function (field) {{
             return typeof field === "string" && field.toLowerCase().indexOf(q) !== -1;
           }});
         }});
@@ -686,14 +724,15 @@ def render_web_html(
             icon.src = "data:" + mime + ";base64," + st.iconBase64;
             head.appendChild(icon);
           }}
-          head.appendChild(el("h2", {{ className: "card-title" }}, entry.name || entry.id));
+          var text = resolveLocaleText(entry, st, state.lang);
+          head.appendChild(el("h2", {{ className: "card-title" }}, text.name));
           var badges = el("div", {{ className: "badges" }});
           badges.appendChild(el("span", {{ className: "badge" }}, typeLabel(t, entry.type)));
           if (entry.revoked) badges.appendChild(el("span", {{ className: "badge badge-revoked" }}, t.revoked));
           head.appendChild(badges);
           card.appendChild(head);
 
-          card.appendChild(el("p", {{ className: "summary" }}, entry.summary || ""));
+          card.appendChild(el("p", {{ className: "summary" }}, text.summary));
 
           var ver = latestVersion(entry);
           var statsRow = el("div", {{ className: "stats-row" }});

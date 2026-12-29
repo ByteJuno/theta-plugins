@@ -1,0 +1,10 @@
+{
+  "zh": {
+    "name": "HAPI 远程开发助手",
+    "summary": "将远程 HAPI 编程代理中枢（Claude Code、Codex、Gemini）接入 Theta，提供对话工具、实时状态面板与权限审批控制。"
+  },
+  "en": {
+    "name": "HAPI Remote Dev Assistant",
+    "summary": "Bridge remote HAPI coding-agent hubs (Claude Code, Codex, Gemini) into Theta with chat tools, live status panel, and permission controls."
+  }
+}

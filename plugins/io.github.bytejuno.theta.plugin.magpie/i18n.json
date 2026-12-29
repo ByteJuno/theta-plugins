@@ -1,0 +1,10 @@
+{
+  "zh": {
+    "name": "Magpie 网关",
+    "summary": "Magpie AI 网关轻量封装插件：按需拉取官方二进制，支持 Root 直跑、Theta Linux 与远程网关模式，并自动同步模型列表及提供状态控制工具。"
+  },
+  "en": {
+    "name": "Magpie Gateway",
+    "summary": "Lightweight Magpie AI Gateway plugin: on-demand upstream binary download, Root direct / Theta Linux / Remote gateway modes, automatic model picker sync, and status/control tools."
+  }
+}

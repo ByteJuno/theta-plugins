@@ -1,0 +1,10 @@
+{
+  "zh": {
+    "name": "ColorOS 深度集成套件",
+    "summary": "ColorOS 深度 Hook 与 AI 闪记集成插件：支持电源键唤醒、小布与识屏直达、系统导航辅助、后台虚拟屏补丁，以及 AI 闪记与便签闹钟只读工具。"
+  },
+  "en": {
+    "name": "ColorOS Deep Integration Suite",
+    "summary": "Unified ColorOS deep-hook and AI Memory plugin: power-key wakeup, Breeno & Direct capture, SystemUI navigation assist, background Virtual Display patch, and read-only AI Memory & personal tools."
+  }
+}

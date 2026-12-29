@@ -19,6 +19,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from build_index import build_index
+from build_stats import read_locales
 from market_schema import (
     CODE_PACKAGE_MAX_BYTES,
     DATA_PACKAGE_MAX_BYTES,
@@ -154,6 +155,8 @@ def validate_repository(
 
     raw_index = build_index(repo_root)
     parsed = validate_index_bytes(raw_index)
+    for entry in parsed["entries"]:
+        read_locales(repo_root, entry["id"])
 
     report_lines = [
         "### Theta Plugins Index Validation Summary",
