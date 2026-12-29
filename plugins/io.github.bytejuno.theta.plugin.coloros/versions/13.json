@@ -1,0 +1,15 @@
+{
+  "version": "1.5.1",
+  "versionCode": 13,
+  "apiLevel": 2,
+  "sha256": "68b8c8ebacdc12b15028adba8fee8adf821b3b5f1b6ff5abfcab1d6e55de32d7",
+  "signerFingerprint": "0a03e9518759eb79fcb57b6264010ed1eff1193d5eea23facfbc75378b2ddf6b",
+  "mirrors": [
+    "https://github.com/ByteJuno/theta-plugins/releases/download/coloros-v1.5.1/theta-plugin-coloros-1.5.1.apk",
+    "https://github.com/ByteJuno/theta-plugin-coloros/releases/download/v1.5.1/theta-plugin-coloros-1.5.1.apk"
+  ],
+  "reviewSummary": "reviewed_source",
+  "repositoryUrl": "https://github.com/ByteJuno/theta-plugin-coloros",
+  "commit": "0adb866c35f7d2c0f5b6704a43f98638d5cc7aa1",
+  "revoked": false
+}

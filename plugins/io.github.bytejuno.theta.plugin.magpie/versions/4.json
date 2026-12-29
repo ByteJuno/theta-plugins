@@ -1,0 +1,15 @@
+{
+  "version": "0.2.2",
+  "versionCode": 4,
+  "apiLevel": 2,
+  "sha256": "8f3e1a6ea478cea96523c90ce81ba1edb447604305aff330f6f4c4c3300cd7c4",
+  "signerFingerprint": "af2804f74cd99ee9c125132bf98b0997c3b233e16ed33a55311ce5a56f977de5",
+  "mirrors": [
+    "https://github.com/ByteJuno/theta-plugins/releases/download/magpie-v0.2.2/theta-plugin-magpie-0.2.2.apk",
+    "https://github.com/ByteJuno/theta-plugin-magpie/releases/download/v0.2.2/theta-plugin-magpie-0.2.2.apk"
+  ],
+  "reviewSummary": "reviewed_source",
+  "repositoryUrl": "https://github.com/ByteJuno/theta-plugin-magpie",
+  "commit": "2b6ca99c21f508a5d55ede721140c724ce9b8dbf",
+  "revoked": false
+}
