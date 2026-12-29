@@ -1,0 +1,10 @@
+{
+  "zh": {
+    "name": "HyperOS 深度集成套件",
+    "summary": "HyperOS 深度集成插件：支持长按电源键唤醒 Theta，以及长按导航条使用 Google 一圈即搜。"
+  },
+  "en": {
+    "name": "HyperOS Deep Integration Suite",
+    "summary": "Unified HyperOS deep-hook plugin: long-press power button to wake Theta and long-press navigation bar for Google Circle to Search."
+  }
+}

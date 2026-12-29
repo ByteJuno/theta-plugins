@@ -1,0 +1,15 @@
+{
+  "version": "1.0.0",
+  "versionCode": 1,
+  "apiLevel": 2,
+  "sha256": "9f6ce05c3960ffe61e9bce7ced3045f2cbc4c7abb395ff722bd0708a00e63233",
+  "signerFingerprint": "0a03e9518759eb79fcb57b6264010ed1eff1193d5eea23facfbc75378b2ddf6b",
+  "mirrors": [
+    "https://github.com/ByteJuno/theta-plugins/releases/download/hyperos-v1.0.0/theta-plugin-hyperos-1.0.0.apk",
+    "https://github.com/ByteJuno/theta-plugin-hyperos/releases/download/v1.0.0/theta-plugin-hyperos-1.0.0.apk"
+  ],
+  "reviewSummary": "reviewed_source",
+  "repositoryUrl": "https://github.com/ByteJuno/theta-plugin-hyperos",
+  "commit": "b3d4532f3e8d9ea555f1acde159a5e2c33a915cc",
+  "revoked": false
+}

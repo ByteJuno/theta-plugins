@@ -1,0 +1,10 @@
+{
+  "id": "io.github.bytejuno.theta.plugin.hyperos",
+  "type": "code",
+  "name": "HyperOS 深度集成套件",
+  "summary": "Unified HyperOS deep-hook plugin: long-press power button to wake Theta and long-press navigation bar for Google Circle to Search.",
+  "author": "ByteJuno",
+  "repositoryUrl": "https://github.com/ByteJuno/theta-plugin-hyperos",
+  "reportUrl": "https://github.com/ByteJuno/theta-plugin-hyperos/issues",
+  "revoked": false
+}
