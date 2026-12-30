@@ -1,0 +1,15 @@
+{
+  "version": "0.2.1",
+  "versionCode": 3,
+  "apiLevel": 2,
+  "sha256": "1c2aba48cbae68013bad75867303c749c12fb7547aafd80aeb29ab1a21c8b7fa",
+  "signerFingerprint": "5c612fb62001fdee47abc453e5b774a35b49f9091146438a8c6aa38b4e003533",
+  "mirrors": [
+    "https://github.com/ByteJuno/theta-plugins/releases/download/pcagents-v0.2.1/theta-plugin-pc-agents-0.2.1.apk",
+    "https://github.com/ByteJuno/theta-plugin-pc-agents/releases/download/v0.2.1/theta-plugin-pc-agents-0.2.1.apk"
+  ],
+  "reviewSummary": "reviewed_source",
+  "repositoryUrl": "https://github.com/ByteJuno/theta-plugin-pc-agents",
+  "commit": "4133056dedbc03d13c703a3ec1eb96cb3983ac1d",
+  "revoked": false
+}
