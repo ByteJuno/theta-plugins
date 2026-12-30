@@ -1,0 +1,10 @@
+{
+  "zh": {
+    "name": "PC Agents (Codex & Antigravity)",
+    "summary": "连接 Windows 上的 Codex 与 Antigravity (ACP)：支持自动借道 PC Bridge 加密隧道（零开端口）或 Tailscale 直连，含桌面端只读追踪、官方远程视图直达与 6 个跨端编排工具。"
+  },
+  "en": {
+    "name": "PC Agents (Codex & Antigravity)",
+    "summary": "Control Windows Codex (app-server v2) and Antigravity (agy acp) over PC Bridge TLS tunnel (auto adb reverse, zero open ports) or Tailscale, with desktop rollout tailing, Remote Control shortcut, and 6 Agent tools."
+  }
+}

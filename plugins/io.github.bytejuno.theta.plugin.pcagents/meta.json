@@ -1,0 +1,10 @@
+{
+  "id": "io.github.bytejuno.theta.plugin.pcagents",
+  "type": "code",
+  "name": "PC Agents (Codex & Antigravity)",
+  "summary": "Control Windows Codex (app-server v2) and Antigravity (agy acp) from Theta over PC Bridge TLS tunnel (-ViaPcBridge auto adb reverse) or Tailscale, with read-only Codex Desktop rollout tailing, BrowserBridge Desktop Remote Control launch, and 6 Agent tools.",
+  "author": "ByteJuno",
+  "repositoryUrl": "https://github.com/ByteJuno/theta-plugin-pc-agents",
+  "reportUrl": "https://github.com/ByteJuno/theta-plugin-pc-agents/issues",
+  "revoked": false
+}
