@@ -1,0 +1,15 @@
+{
+  "version": "1.5.0",
+  "versionCode": 11,
+  "apiLevel": 2,
+  "sha256": "0ec3a41cb29f47a5601d13bcdd0c97281bfd9c2866bc5564d429283a671f4b27",
+  "signerFingerprint": "0a03e9518759eb79fcb57b6264010ed1eff1193d5eea23facfbc75378b2ddf6b",
+  "mirrors": [
+    "https://github.com/ByteJuno/theta-plugins/releases/download/pcbridge-v1.5.0/theta-pc-bridge-1.5.0.apk",
+    "https://github.com/ByteJuno/theta-pc-bridge/releases/download/v1.5.0/theta-pc-bridge-1.5.0.apk"
+  ],
+  "reviewSummary": "reviewed_source",
+  "repositoryUrl": "https://github.com/ByteJuno/theta-pc-bridge",
+  "commit": "484d91948bf2fedcbf8e5c33e9ed97e0ca4d3373",
+  "revoked": false
+}
